@@ -4,14 +4,17 @@
  * House style: plain sentences, no em dashes, no slogans in place of facts.
  */
 
-/** In-page sections, in scroll order. `id` is the DOM id and the URL hash. */
+/**
+ * In-page sections, in scroll order. `id` is the DOM id and the URL hash;
+ * `hint` is the line under the label in the mobile menu.
+ */
 export const SECTIONS = [
-  { id: "about", label: "About" },
-  { id: "web-services", label: "Web Services" },
-  { id: "ai-solutions", label: "AI Solutions" },
-  { id: "why-us", label: "Why Us" },
-  { id: "approach", label: "Approach" },
-  { id: "contact", label: "Contact" },
+  { id: "about", label: "About", hint: "Who we are and how we work" },
+  { id: "web-services", label: "Web Services", hint: "Websites, SEO and social media" },
+  { id: "ai-solutions", label: "AI Solutions", hint: "Voice agents, chatbots and automation" },
+  { id: "why-us", label: "Why Us", hint: "What you can hold us to" },
+  { id: "approach", label: "Approach", hint: "How a project runs" },
+  { id: "contact", label: "Contact", hint: "WhatsApp, phone and email" },
 ];
 
 export const CONTACT = {
@@ -23,7 +26,7 @@ export const CONTACT = {
 };
 
 export const HERO = {
-  words: ["Build.", "Automate.", "Scale."],
+  words: ["Design.", "Launch.", "Grow."],
   claim: "Without Borders.",
   body: "TechnoSpirit builds websites, AI agents and marketing for businesses, wherever their customers are.",
   exampleNote: "Pictured: a sample site for a made-up bike shop.",

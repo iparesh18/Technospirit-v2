@@ -22,9 +22,9 @@ export default function Hero() {
         <h1 className="@container" aria-label={`${HERO.words.join(" ")} ${HERO.claim}`}>
           <span aria-hidden="true" className="block md:flex md:justify-between">
             {HERO.words.map((word, i) => (
-              <span key={word} className="ts-mask block">
+              <span key={word} className="ts-mask -mb-[0.16em] block pb-[0.16em] text-[28cqw] md:text-[10.9cqw]">
                 <span
-                  className="ts-hero-word ts-h1 block text-[20.5cqw] md:text-[10.1cqw]"
+                  className="ts-hero-word ts-h1 block text-[1em]"
                   style={{ "--i": i }}
                 >
                   {word}

@@ -14,7 +14,7 @@ import useReveal from "@/hooks/useReveal";
 import { siteGraph, webPage, serviceCatalog } from "@/lib/structuredData";
 import { WEB, AI } from "@/content/site";
 
-const TITLE = "TechnoSpirit: Build. Automate. Scale. Without Borders.";
+const TITLE = "TechnoSpirit: Design. Launch. Grow. Without Borders.";
 const DESCRIPTION =
   "TechnoSpirit builds websites, AI agents and digital marketing for businesses, wherever their customers are.";
 
