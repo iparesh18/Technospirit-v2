@@ -1,60 +1,78 @@
-import Hero from "@/components/home/Hero";
-import Manifesto from "@/components/home/Manifesto";
-import HorizontalServices from "@/components/home/HorizontalServices";
-import WebSystem from "@/components/home/WebSystem";
-import AiSystem from "@/components/home/AiSystem";
-import DigitalGrowth from "@/components/home/DigitalGrowth";
-import GlobalPositioning from "@/components/home/GlobalPositioning";
-import Process from "@/components/home/Process";
-import WhyStrip from "@/components/home/WhyStrip";
-import FinalCta from "@/components/home/FinalCta";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import Hero from "@/components/site/Hero";
+import About from "@/components/site/About";
+import WebServices from "@/components/site/WebServices";
+import AiSolutions from "@/components/site/AiSolutions";
+import WhyUs from "@/components/site/WhyUs";
+import Approach from "@/components/site/Approach";
+import ContactSection from "@/components/site/ContactSection";
+import { scrollToSection } from "@/components/layout/SectionLink";
+import { useSmoothScroll } from "@/components/layout/SmoothScroll";
 import usePageMeta from "@/hooks/usePageMeta";
-import { siteGraph, webPage } from "@/lib/structuredData";
+import useReveal from "@/hooks/useReveal";
+import { siteGraph, webPage, serviceCatalog } from "@/lib/structuredData";
+import { WEB, AI } from "@/content/site";
 
-/**
- * Module scope, not inline in the component: the graph is a constant, and
- * building it once means the head effect's dependency never changes on a
- * re-render of the page.
- *
- * The home page carries no BreadcrumbList — it *is* the root, and a
- * single-item breadcrumb describes nothing.
- */
+const TITLE = "TechnoSpirit: Build. Automate. Scale. Without Borders.";
+const DESCRIPTION =
+  "TechnoSpirit builds websites, AI agents and digital marketing for businesses, wherever their customers are.";
+
+/** Module scope: the graph is a constant, so the head effect never re-runs. */
 const JSON_LD = [
   ...siteGraph,
-  webPage({
-    path: "/",
-    name: "TechnoSpirit — Build. Automate. Scale. Without Borders.",
-    description:
-      "TechnoSpirit engineers websites, AI automation and digital growth systems for businesses, teams and markets across time zones.",
-  }),
+  webPage({ path: "/", name: TITLE, description: DESCRIPTION }),
+  serviceCatalog([
+    { name: "Web Services", lead: WEB.lead, entries: [...WEB.entries, ...WEB.featured, ...WEB.growth.entries] },
+    { name: "AI Solutions", lead: AI.lead, entries: AI.entries },
+  ]),
 ];
 
 /**
- * Motion rhythm across the page:
- * HERO high → MANIFESTO calm → HORIZONTAL high → WEB medium →
- * AI medium → GROWTH medium → GLOBAL calm → PROCESS medium →
- * WHY calm → CTA strong.
+ * Arriving with a hash (/#why-us from the 404, an old /why-us
+ * redirect, or a shared link) scrolls to that section once the page has laid
+ * out and the webfonts have settled — measuring earlier lands short, because
+ * the display type above it is still changing height.
  */
+function useHashScroll() {
+  const { hash } = useLocation();
+  const { scrollTo } = useSmoothScroll();
+
+  useEffect(() => {
+    const id = hash.replace(/^#/, "");
+    if (!id) return undefined;
+
+    let cancelled = false;
+    const go = () => !cancelled && scrollToSection(id, scrollTo, { immediate: true });
+    const timer = setTimeout(() => {
+      if (document.fonts?.ready) document.fonts.ready.then(go).catch(go);
+      else go();
+    }, 60);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // Only on arrival: in-page clicks scroll themselves and rewrite the hash
+    // with replaceState, which the router does not observe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export default function Home() {
-  usePageMeta({
-    title: "TechnoSpirit — Build. Automate. Scale. Without Borders.",
-    description:
-      "TechnoSpirit engineers websites, AI automation and digital growth systems for businesses, teams and markets across time zones.",
-    jsonLd: JSON_LD,
-  });
+  usePageMeta({ title: TITLE, description: DESCRIPTION, jsonLd: JSON_LD });
+  useReveal("home");
+  useHashScroll();
 
   return (
     <>
       <Hero />
-      <Manifesto />
-      <HorizontalServices />
-      <WebSystem />
-      <AiSystem />
-      <DigitalGrowth />
-      <GlobalPositioning />
-      <Process />
-      <WhyStrip />
-      <FinalCta />
+      <About />
+      <WebServices />
+      <AiSolutions />
+      <WhyUs />
+      <Approach />
+      <ContactSection />
     </>
   );
 }

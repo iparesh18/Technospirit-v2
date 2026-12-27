@@ -116,12 +116,6 @@ function init() {
 export function trackPageView({ path, url, title }) {
   if (!analyticsEnabled) return;
 
-  // The admin area is a private operational tool, not audience behaviour.
-  // Counting it would mix the operator's own sessions into the marketing
-  // numbers — the same reason robots.txt and the sitemap exclude it. The 404
-  // route is deliberately NOT excluded: broken inbound links are worth seeing.
-  if (path.startsWith("/dashboard")) return;
-
   if (path === lastPath) return;
   lastPath = path;
 

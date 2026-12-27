@@ -5,7 +5,7 @@ import { SITE_ORIGIN, SITE_NAME } from "@/hooks/usePageMeta";
  *
  * Ground rule for everything in this file: every value is a fact that is
  * already stated somewhere a visitor can read it — the footer's registered
- * address, the services catalogue on /services, the page titles. Nothing here
+ * address, the services catalogue on the landing page, the page titles. Nothing here
  * is inferred, rounded up, or filled in with a plausible-sounding guess.
  *
  * That is why several properties Google will happily consume are absent:
@@ -74,8 +74,8 @@ export const organization = {
    *
    * This is the property that does the most work for AI search: it states, in
    * one machine-readable place, the set of things this company is about,
-   * rather than leaving a model to infer it from prose scattered over seven
-   * routes. Every entry below is a service with its own section on /services.
+   * rather than leaving a model to infer it from prose scattered over a long
+   * page. Every entry below is a service listed on the landing page.
    */
   knowsAbout: [
     "Web development",
@@ -130,42 +130,10 @@ export function webPage({ path, name, description, breadcrumb }) {
 }
 
 /**
- * BreadcrumbList for a one-level-deep page.
- *
- * The site's hierarchy really is this flat — Home, then six siblings — and
- * saying so plainly is the useful thing. A fabricated intermediate tier
- * ("Home › Company › About") would describe a structure the navigation does
- * not have and no link on the site follows.
- */
-export function breadcrumbList({ path, name }) {
-  const url = `${SITE_ORIGIN}${path}`;
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "@id": `${url}#breadcrumb`,
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: `${SITE_ORIGIN}/`,
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name,
-        item: url,
-      },
-    ],
-  };
-}
-
-/**
  * The services catalogue as an OfferCatalog.
  *
- * Names and descriptions are lifted verbatim from the GROUPS array that
- * renders /services, so the markup and the visible page cannot drift apart —
+ * Names and descriptions are lifted verbatim from the content module that
+ * renders the landing page (src/content/site.js), so the markup and the visible page cannot drift apart —
  * which is both a correctness property and the thing Google checks for.
  *
  * No `offers`/`price`: nothing on this site publishes a price, and an empty or
@@ -175,9 +143,9 @@ export function serviceCatalog(groups) {
   return {
     "@context": "https://schema.org",
     "@type": "OfferCatalog",
-    "@id": `${SITE_ORIGIN}/services#catalog`,
+    "@id": `${SITE_ORIGIN}/#catalog`,
     name: "TechnoSpirit services",
-    url: `${SITE_ORIGIN}/services`,
+    url: `${SITE_ORIGIN}/#web-services`,
     provider: { "@id": ORG_ID },
     itemListElement: groups.map((group, i) => ({
       "@type": "OfferCatalog",

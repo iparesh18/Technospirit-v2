@@ -1,5 +1,7 @@
 # TechnoSpirit — Current-State Handoff
 
+> **Dec 27, 2026:** the backend, chatbot, call booking, `/contact` page and admin dashboard were removed. The site is static; contact is WhatsApp + direct details. Everything below about them is history.
+
 > Read first. Newest user instruction overrides this file. STATE document, not a diary. **Keep <= 200 lines.**
 
 ## Stack

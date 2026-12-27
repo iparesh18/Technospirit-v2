@@ -1,216 +1,141 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ArrowUpRight } from "lucide-react";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import useWorldClock from "@/hooks/useWorldClock";
 import BrandLogo from "@/components/brand/BrandLogo";
+import SectionLink from "@/components/layout/SectionLink";
+import { SECTIONS, CONTACT } from "@/content/site";
 import { cn } from "@/lib/utils";
 
-export const NAV_ITEMS = [
-  { label: "Home", to: "/" },
-  { label: "About", to: "/about" },
-  { label: "Services", to: "/services" },
-  { label: "Capabilities", to: "/capabilities" },
-  { label: "Why Us", to: "/why-us" },
-  { label: "Contact", to: "/contact" },
-];
+/** How long the mobile sheet takes to leave (ts-menu-sheet-out in index.css). */
+const MENU_EXIT_MS = 320;
 
 /**
- * The same list, minus /capabilities — what the responsive menu offers.
- *
- * /capabilities is desktop-only by design: `useCapabilityDevice` requires a
- * pointer that hovers, and every phone and touch tablet fails that in both
- * orientations, so the row was sending touch visitors to the restricted screen
- * and nowhere else. Dropping it leaves CONTACT as the last row and the thing a
- * visitor on a phone is actually reaching for.
- *
- * Derived from NAV_ITEMS rather than written out a second time, so a route
- * added above appears in both menus and only the exclusion has to be
- * maintained. The desktop nav still renders NAV_ITEMS in full.
+ * Which section is under the reading line. A band 40% down the viewport is
+ * "the section you are reading": early enough that a short section still
+ * registers, late enough that the previous one has actually gone.
  */
-const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.to !== "/capabilities");
+function useActiveSection(enabled) {
+  const [active, setActive] = useState(null);
 
-/* -------------------------------------------------------------------------- */
-/*  Desktop link — index number slides in, label lifts, red rule draws under   */
-/* -------------------------------------------------------------------------- */
-function NavItem({ item }) {
-  return (
-    <NavLink
-      to={item.to}
-      data-cursor="open"
-      className={({ isActive }) =>
-        cn(
-          "group/nav relative flex items-baseline gap-2 py-2 transition-colors duration-300",
-          isActive ? "text-[var(--fg)]" : "text-[var(--fg-muted)] hover:text-[var(--fg)]",
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {/* rollover: the label lifts out and an identical one rides in */}
-          <span className="ts-label relative block overflow-hidden text-[0.82rem]">
-            <span className="block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/nav:-translate-y-full">
-              {item.label}
-            </span>
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 block translate-y-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/nav:translate-y-0"
-            >
-              {item.label}
-            </span>
-          </span>
+  useEffect(() => {
+    if (!enabled || typeof IntersectionObserver !== "function") return undefined;
 
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute -bottom-0.5 left-0 h-px w-full bg-signal transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
-              isActive
-                ? "scale-x-100"
-                : "origin-right scale-x-0 group-hover/nav:origin-left group-hover/nav:scale-x-100",
-            )}
-          />
-        </>
-      )}
-    </NavLink>
-  );
+    const nodes = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        }
+      },
+      { rootMargin: "-40% 0px -59% 0px" },
+    );
+    nodes.forEach((n) => io.observe(n));
+
+    // Above the first section (the hero) nothing is active.
+    const onTop = () => {
+      if (window.scrollY < (nodes[0]?.offsetTop ?? 0) - window.innerHeight * 0.4) setActive(null);
+    };
+    window.addEventListener("scroll", onTop, { passive: true });
+
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onTop);
+    };
+  }, [enabled]);
+
+  return enabled ? active : null;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  One copy of the lockup inside the wordmark's rollover box                  */
-/* -------------------------------------------------------------------------- */
-/**
- * Both halves of the rollover draw the whole lockup — artwork *and* ™ — so the
- * mark travels with the wordmark instead of hanging in the air over it. A
- * static ™ would have been left alone above empty space for the middle of the
- * transition: at the ™'s height the outgoing copy has already carried the
- * letters past it and the incoming copy has not arrived yet.
- *
- * `--ts-tm-size` overrides <BrandLogo>'s proportional default. The navbar
- * lockup is 123-164px wide against the footer's 224-304, and 5cqw of that is
- * 6.1-8.2px — the ratio is right but it lands under the size where ™ still
- * reads as three letterforms rather than a smudge, so the floor is raised from
- * 10px to 7px. The proportional term still drives every size above it, which
- * is what keeps the phone's mark smaller than the desktop's.
- *
- * The ™ is type, so it takes the header's foreground colour and follows the
- * ink/paper zone on its own. The artwork can't: it is black type with a red
- * accent and would disappear against black, so on ink grounds it is filtered
- * to a white silhouette instead — `brightness-0 invert` is the direct analogue
- * of the white-on-ink colour, and Tailwind composes brightness before invert,
- * so it lands on white rather than on an inverted red. That filter stays on
- * the image alone: applied to the ™ as well it would invert the white the zone
- * just gave it straight back to black.
- *
- * Full-strength `currentColor`, where the footer's mark is ink at 70%. The
- * footer's is 15px and a tint is what keeps it quiet; this one is 7px, where
- * the same tint stops being restraint and starts being illegibility — most of
- * a 7px glyph is antialiasing, so a quarter off the colour takes far more than
- * a quarter off what actually reaches the eye. Averaged over every pixel the
- * mark paints on the paper zone at 390px, 75% measured 2.81:1 against the
- * ground; full strength measures 4.42:1, with the solid strokes at 18.9:1.
- * Here the size alone is what makes the mark secondary.
- */
-function NavMark({ onInk, alt, className }) {
+function NavItem({ section, active }) {
   return (
-    <BrandLogo
-      asset="nav"
-      alt={alt}
+    <SectionLink
+      id={section.id}
+      aria-current={active ? "location" : undefined}
       className={cn(
-        "h-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [--ts-tm-size:max(7px,5cqw)]",
-        className,
+        "group/nav relative flex items-center gap-2 py-2 text-[0.95rem] font-medium transition-colors duration-200",
+        active ? "text-[var(--fg)]" : "text-[var(--fg-muted)] hover:text-[var(--fg)]",
       )}
-      imgClassName={onInk ? "brightness-0 invert" : undefined}
-      markClassName="text-current"
-    />
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full bg-[var(--red-text)] transition-[opacity,transform] duration-200 ease-[var(--ease-out-quart)]",
+          active ? "opacity-100" : "-translate-x-1 opacity-0",
+        )}
+      />
+      {section.label}
+    </SectionLink>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Full-bleed mobile menu — Radix Dialog primitive, completely re-skinned     */
-/* -------------------------------------------------------------------------- */
 function MobileMenu({ open, onOpenChange }) {
-  const clocks = useWorldClock();
-
-  /**
-   * The open sequence is entirely CSS — see .ts-menu-sheet in index.css.
-   *
-   * It was a GSAP timeline, keyed on `open`, and it never ran once: <Portal>
-   * renders null until its own layout effect flips an internal "mounted" flag,
-   * so on the commit where `open` turns true the panel is not in the document
-   * yet, and the commit that does mount it doesn't change `open`.
-   *
-   * Keying off the node instead fixed that but exposed a second, worse problem
-   * — GSAP's clock and the sheet's CSS clock don't start together, so the
-   * stagger drifted against the sheet by the cost of the mount. Both on CSS
-   * keyframes is the version that actually stays in sync.
-   */
+  const close = () => onOpenChange(false);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="ts-menu-veil fixed inset-0 z-[90] bg-black/40" />
         <DialogPrimitive.Content
-          data-zone="ink"
-          className="ts-menu-sheet fixed inset-0 z-[95] flex flex-col bg-black text-white outline-none"
+          data-zone="paper"
+          className="ts-menu-sheet fixed inset-0 z-[95] flex flex-col bg-[var(--bg)] text-[var(--fg)] outline-none"
         >
           <DialogPrimitive.Title className="sr-only">Site navigation</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            Primary navigation links for TechnoSpirit.
+            Sections of the TechnoSpirit site.
           </DialogPrimitive.Description>
 
-          {/* header row */}
-          <div className="flex items-center justify-between border-b border-white/16 px-5 py-5">
-            <span className="ts-label text-white/60">
-              <span className="text-signal">●</span> MENU / OPEN
-            </span>
-            <DialogPrimitive.Close className="ts-label border border-white/25 px-4 py-2.5 text-white transition-colors duration-300 hover:border-signal hover:bg-signal">
-              CLOSE
+          <div className="ts-shell flex items-center justify-between border-b border-[var(--line)] py-4">
+            <span className="ts-h3 text-[1.1rem]">Menu</span>
+            <DialogPrimitive.Close className="rounded-[6px] border border-[var(--line-firm)] px-4 py-2.5 text-[0.95rem] font-medium transition-[background-color,color,transform] duration-200 hover:bg-[var(--fg)] hover:text-[var(--bg)] active:scale-[0.97]">
+              Close
             </DialogPrimitive.Close>
           </div>
 
-          {/* nav rows */}
-          <nav className="flex-1 overflow-y-auto" aria-label="Mobile">
-            {MOBILE_NAV_ITEMS.map((item, i) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => onOpenChange(false)}
-                style={{ "--i": i }}
-                className="group/row flex items-center justify-between border-b border-white/16 px-5 py-6 transition-colors duration-200 active:bg-signal"
-              >
-                <span className="ts-mask flex items-baseline gap-3" data-menu-row>
-                  <span className="ts-display block text-[clamp(2.4rem,13vw,4.5rem)] text-white">
-                    {item.label}
-                  </span>
-                </span>
-              </Link>
-            ))}
-
-            <Link
-              to="/contact"
-              onClick={() => onOpenChange(false)}
-              data-menu-cta
-              className="flex items-center justify-between border-b border-white/16 bg-signal px-5 py-6 text-white"
+          <nav className="ts-shell flex-1 overflow-y-auto" aria-label="Mobile">
+            <SectionLink
+              id="top"
+              onNavigate={close}
+              delay={MENU_EXIT_MS}
+              style={{ "--i": 0 }}
+              className="flex items-center justify-between border-b border-[var(--line)] py-5"
             >
-              <span className="ts-label text-[0.72rem]">START A PROJECT</span>
-              <ArrowUpRight className="size-5" strokeWidth={1.75} />
-            </Link>
+              <span className="ts-mask block" data-menu-row>
+                <span className="ts-h2 block text-[clamp(2rem,9vw,3rem)]">Home</span>
+              </span>
+            </SectionLink>
+            {SECTIONS.map((section, i) => (
+              <SectionLink
+                key={section.id}
+                id={section.id}
+                onNavigate={close}
+                delay={MENU_EXIT_MS}
+                style={{ "--i": i + 1 }}
+                className="flex items-center justify-between border-b border-[var(--line)] py-5"
+              >
+                <span className="ts-mask block" data-menu-row>
+                  <span className="ts-h2 block text-[clamp(2rem,9vw,3rem)]">{section.label}</span>
+                </span>
+              </SectionLink>
+            ))}
           </nav>
 
-          {/* world clock strip */}
-          <div className="grid grid-cols-3 border-t border-white/16">
-            {clocks.slice(0, 6).map((z, i) => (
-              <div
-                key={z.code}
-                data-menu-meta
-                style={{ "--i": i }}
-                className="border-r border-b border-white/10 px-4 py-3 last:border-r-0"
-              >
-                <div className="ts-label text-white/45">{z.code}</div>
-                <div className="mt-1 font-mono text-sm tabular-nums text-white">{z.time}</div>
-              </div>
-            ))}
+          <div className="ts-shell pb-6" data-menu-meta style={{ "--i": 0 }}>
+            <SectionLink
+              id="contact"
+              onNavigate={close}
+              delay={MENU_EXIT_MS}
+              data-menu-cta
+              className="flex min-h-12 items-center justify-center gap-3 rounded-[6px] bg-[var(--fg)] px-5 text-[0.95rem] font-medium text-[var(--bg)] active:scale-[0.98]"
+            >
+              Start a project
+              <ArrowUpRight className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            </SectionLink>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem] text-[var(--fg-muted)]">
+              <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+              <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
+            </div>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -218,69 +143,52 @@ function MobileMenu({ open, onOpenChange }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Nav shell                                                                  */
-/* -------------------------------------------------------------------------- */
 export default function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [condensed, setCondensed] = useState(false);
-  const [onInk, setOnInk] = useState(false);
+  const [zone, setZone] = useState("paper");
   const header = useRef(null);
   const location = useLocation();
+  const onHome = location.pathname === "/";
+  const active = useActiveSection(onHome);
 
-  // close the menu on route change
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
-  // condense after the first viewport, and invert over black grounds
+  /**
+   * Zone sampling, unchanged in principle from the previous nav: section
+   * zones say what a section intends, not what is painted under the bar, so
+   * the bar hit-tests the page under its own midline on every scroll tick
+   * (and every fourth ticker frame, for Lenis' settle after the wheel stops).
+   */
   useGSAP(
     () => {
       const condenseTrigger = ScrollTrigger.create({
-        start: "top -80",
+        start: "top -40",
         end: 99999,
         onToggle: (self) => setCondensed(self.isActive),
       });
 
-      /**
-       * Rather than predicting which section owns the top of the viewport with
-       * per-section triggers — which desynchronise as soon as a pinned section
-       * sits in the chain, and race each other at every boundary — hit-test
-       * what is genuinely rendered just below the bar and read its zone.
-       * Exact by construction, and immune to pinning and reordering.
-       */
       let lastZone = null;
       const sampleZone = () => {
         const bar = header.current;
         if (!bar) return;
-        // Sample *through* the bar: take the topmost element at the bar's own
-        // midline that isn't part of the bar. Sampling below the bar instead
-        // would couple this to the bar's height, and any section whose top
-        // band is a different colour from its body would flicker.
-        const stack = document.elementsFromPoint(window.innerWidth / 2, 28);
+        const y = bar.getBoundingClientRect().height / 2;
+        const stack = document.elementsFromPoint(window.innerWidth / 2, y);
         const el = stack.find((node) => node !== bar && !bar.contains(node));
         const zone = el?.closest("[data-zone]")?.dataset.zone ?? "paper";
         if (zone !== lastZone) {
           lastZone = zone;
-          setOnInk(zone === "ink");
+          // Three grounds: paper, ink, and the red contact band, where the
+          // bar turns red with black type rather than sitting on it as a
+          // white strip.
+          setZone(zone === "ink" || zone === "signal" ? zone : "paper");
         }
       };
 
       sampleZone();
       ScrollTrigger.addEventListener("refresh", sampleZone);
-      // ScrollTrigger.update runs on every Lenis frame; piggyback on it so we
-      // don't add a second scroll listener.
-      const sampler = ScrollTrigger.create({
-        start: 0,
-        end: 99999,
-        onUpdate: sampleZone,
-      });
+      const sampler = ScrollTrigger.create({ start: 0, end: 99999, onUpdate: sampleZone });
 
-      // The scroll-driven sample alone is one beat too early when a pinned
-      // section engages: ScrollTrigger fires onUpdate, *then* applies the pin,
-      // which changes what is painted under the bar. If the user stops
-      // scrolling on that frame — which is exactly what happens when you flick
-      // to the horizontal act and let go — the bar keeps the pre-pin zone and
-      // sits there as a white slab on black. A cheap ticker sample every
-      // fourth frame catches any layout change the scroll pass missed.
       let frame = 0;
       const settle = () => {
         frame += 1;
@@ -295,112 +203,67 @@ export default function Nav() {
         ScrollTrigger.removeEventListener("refresh", sampleZone);
       };
     },
-    // revertOnUpdate is not optional here.
-    //
-    // useGSAP only wires its cleanup to the *unmount* when a non-empty
-    // dependency array is given — on a dependency change it re-runs the
-    // callback into the same context without reverting first. <Nav> never
-    // unmounts, so every route change was stacking another pair of
-    // ScrollTriggers, another gsap.ticker callback and another "refresh"
-    // listener on top of the last set, and the hit-test below ran once more
-    // per frame for the rest of the session. revertOnUpdate makes the context
-    // tear down before it rebuilds, which is what the returned cleanup was
-    // always written to expect.
     { dependencies: [location.pathname], revertOnUpdate: true },
   );
 
   return (
     <>
-      <a href="#main" className="ts-skip-link ts-label bg-signal px-4 py-3 text-white">
+      <a href="#main" className="ts-skip-link ts-note bg-black px-4 py-3 text-white">
         Skip to content
       </a>
 
       <header
         ref={header}
-        data-zone={onInk ? "ink" : "paper"}
+        data-zone={zone}
         className={cn(
-          "fixed inset-x-0 top-0 z-[80] transition-[background-color,border-color,padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
+          "fixed inset-x-0 top-0 z-[80] text-[var(--fg)] transition-[background-color,border-color,padding] duration-300 ease-[var(--ease-out-quart)]",
           condensed
-            ? "border-b border-[var(--line)] bg-[var(--bg)]/92 py-3 backdrop-blur-md supports-[backdrop-filter]:bg-[var(--bg)]/80"
-            : "border-b border-transparent py-6",
-          onInk ? "text-white" : "text-black",
+            ? "border-b border-[var(--line)] bg-[var(--bg)] py-2.5"
+            : "border-b border-transparent bg-transparent py-4 sm:py-5",
         )}
       >
         <div className="ts-shell flex items-center justify-between gap-6">
-          {/* wordmark */}
-          <Link
-            to="/"
-            data-cursor="open"
-            aria-label="TechnoSpirit — home"
-            className="group/mark flex shrink-0 items-center"
+          <SectionLink
+            id="top"
+            aria-label="TechnoSpirit home"
+            className="flex shrink-0 items-center transition-opacity duration-200 hover:opacity-70"
           >
-            {/*
-              The wordmark is the logo file rather than set type, so the
-              rollover needs a box of its own: the second copy rides in from
-              below on `translate-y-full`, which only resolves against a height
-              the glyphs used to supply. Both copies are sized off that height
-              alone — <BrandLogo> carries the artwork's ratio, so the width
-              follows and the source can never be stretched.
+            <BrandLogo
+              asset="nav"
+              alt="TechnoSpirit"
+              className="h-10 sm:h-11 [--ts-tm-size:max(7px,5cqw)]"
+              imgClassName={zone === "ink" ? "brightness-0 invert" : zone === "signal" ? "brightness-0" : undefined}
+              markClassName="text-current"
+            />
+          </SectionLink>
 
-              The art is `logo-nav.png`, generated from `logo-new.png` — which
-              ships as an opaque PNG on a slate ground, so the ground is keyed
-              out to produce the alpha this box needs. It is tight to its own
-              bounding box, which is the property that matters here: with
-              transparent padding around the mark, the box height and the
-              height of the visible glyphs are two different numbers and the
-              wordmark reads tiny at any box size. Tight, `h-*` is the mark's
-              real height, which is what lets these values stay small enough to
-              keep the row from overflowing. The mark is the tallest thing in
-              it, so it — not the
-              START A PROJECT / MENU buttons — sets the bar's height.
-
-              The ™ is absolutely positioned inside each lockup and lands in
-              the transparent band above the letters, so it adds nothing to
-              this box in either axis: the bar's height and the gap to
-              START A PROJECT / MENU are exactly what they were without it.
-              See <NavMark> for the ink-zone colour and the size floor, and
-              <BrandLogo> for where the mark sits against the artwork.
-            */}
-            <span className="relative block h-12 overflow-hidden sm:h-14 xl:h-16">
-              <NavMark onInk={onInk} alt="TechnoSpirit" className="group-hover/mark:-translate-y-full" />
-              <NavMark
-                onInk={onInk}
-                className="absolute top-0 left-0 translate-y-full group-hover/mark:translate-y-0"
-              />
-            </span>
-          </Link>
-
-          {/* desktop links */}
-          <nav className="hidden items-center gap-9 xl:flex" aria-label="Primary">
-            {NAV_ITEMS.map((item) => (
-              <NavItem key={item.to} item={item} />
+          <nav className="hidden items-center gap-7 2xl:gap-9 xl:flex" aria-label="Primary">
+            {SECTIONS.map((section) => (
+              <NavItem key={section.id} section={section} active={active === section.id} />
             ))}
           </nav>
 
-          <div className="flex items-center gap-4">
-            <Link
-              to="/contact"
-              data-cursor="start"
-              className="group/start relative hidden overflow-hidden border border-current px-5 py-3 md:block"
+          <div className="flex items-center gap-3">
+            <SectionLink
+              id="contact"
+              className="group/start hidden min-h-10 items-center gap-2 rounded-[6px] bg-[var(--fg)] px-4 text-[0.95rem] font-medium text-[var(--cta-fg)] transition-[background-color,color,transform] duration-200 ease-[var(--ease-out-quart)] hover:bg-[var(--cta-hover)] hover:text-[var(--cta-hover-fg)] active:scale-[0.97] sm:inline-flex"
             >
-              <span
+              Start a project
+              <ArrowUpRight
                 aria-hidden="true"
-                className="absolute inset-0 origin-bottom scale-y-0 bg-signal transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/start:scale-y-100"
+                className="size-4 transition-transform duration-200 group-hover/start:translate-x-0.5 group-hover/start:-translate-y-0.5"
+                strokeWidth={1.75}
               />
-              <span className="ts-label relative z-10 flex items-center gap-2 text-[0.66rem] transition-colors duration-300 group-hover/start:text-white">
-                START A PROJECT
-                <ArrowUpRight className="size-3.5" strokeWidth={2} />
-              </span>
-            </Link>
+            </SectionLink>
 
-            {/* word-label menu button, not a hamburger icon */}
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="ts-label relative border border-current px-4 py-3 text-[0.66rem] transition-colors duration-300 hover:bg-signal hover:text-white xl:hidden"
+              aria-haspopup="dialog"
+              className="min-h-11 rounded-[6px] border border-[var(--line-firm)] px-4 text-[0.95rem] font-medium transition-[background-color,color,transform] duration-200 hover:bg-[var(--fg)] hover:text-[var(--bg)] active:scale-[0.97] xl:hidden"
             >
-              MENU
+              Menu
             </button>
           </div>
         </div>

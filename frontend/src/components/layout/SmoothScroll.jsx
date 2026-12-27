@@ -73,11 +73,21 @@ export default function SmoothScroll({ children }) {
     start: () => lenisRef.current?.start(),
     scrollTo: (target, options) => {
       if (lenisRef.current) {
+        // Re-measure first: after a route change Lenis can still hold the
+        // previous page's scroll limit (its resize is debounced), and would
+        // clamp a target on the new, longer page to the old page's bottom.
+        lenisRef.current.resize();
         lenisRef.current.scrollTo(target, { offset: -80, duration: 1.2, ...options });
-      } else if (typeof target === "string") {
-        document.querySelector(target)?.scrollIntoView({ behavior: "auto", block: "start" });
-      } else if (typeof target === "number") {
-        window.scrollTo(0, target);
+      } else {
+        // No Lenis means reduced motion was requested: jump, never glide.
+        const el = typeof target === "string" ? document.querySelector(target) : target;
+        const top =
+          typeof target === "number"
+            ? target
+            : el
+              ? el.getBoundingClientRect().top + window.scrollY + (options?.offset ?? -80)
+              : null;
+        if (top !== null) window.scrollTo({ top, behavior: "auto" });
       }
     },
   };
